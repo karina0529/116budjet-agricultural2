@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>全科年度預算填報系統</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #f4f1eb;
+  --surface: #fff;
+  --surface2: #f9f7f3;
+  --border: #d8d2c4;
+  --accent: #2d5a3d;
+  --accent-light: #e8f0ea;
+  --text: #1a1a1a;
+  --text-muted: #6b6558;
+  --central: #1a5276;
+  --central-bg: #eaf2fb;
+  --county: #784212;
+  --county-bg: #fdf2e9;
+  --total-bg: #c8deca;
+  --total-text: #0f2d19;
+  --danger: #c0392b;
+  --danger-bg: #fdecea;
+  --success: #27ae60;
+  --shadow: 0 2px 12px rgba(0,0,0,0.08);
+}
+
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Noto Sans TC',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+input[type=number]{-moz-appearance:textfield;}
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;}
+
+header{
+  background:var(--accent);color:white;padding:0 1.5rem;height:54px;
+  display:flex;align-items:center;justify-content:space-between;
+  box-shadow:0 2px 8px rgba(0,0,0,0.2);position:sticky;top:0;z-index:100;
+}
+header h1{font-size:0.95rem;font-weight:500;letter-spacing:0.04em;}
+.hdr-right{display:flex;align-items:center;gap:0.8rem;}
+.btn-hdr{
+  background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);
+  color:white;padding:0.35rem 0.9rem;border-radius:6px;cursor:pointer;
+  font-size:0.82rem;font-family:inherit;transition:background 0.2s;white-space:nowrap;
+}
+.btn-hdr:hover{background:rgba(255,255,255,0.25);}
+.save-chip{font-size:0.72rem;opacity:0;transition:opacity 0.3s;color:rgba(255,255,255,0.85);}
+.save-chip.show{opacity:1;}
+
+.layout{display:grid;grid-template-columns:200px 250px 1fr;height:calc(100vh - 54px);overflow:hidden;}
+
+.panel{border-right:1px solid var(--border);overflow-y:auto;background:var(--surface);}
+.panel-title{
+  padding:0.85rem 1.1rem 0.6rem;font-size:1rem;font-weight:700;
+  color:var(--accent);border-bottom:1px solid var(--border);
+  background:var(--surface2);position:sticky;top:0;z-index:5;
+}
+
+/* Staff */
+.staff-list{padding:0.5rem;}
+.staff-item{
+  padding:0.65rem 0.9rem;border-radius:8px;cursor:pointer;
+  display:flex;align-items:center;gap:0.55rem;transition:all 0.15s;margin-bottom:2px;
+}
+.staff-item:hover{background:var(--accent-light);}
+.staff-item.active{background:var(--accent);color:white;}
+.avatar{
+  width:29px;height:29px;border-radius:50%;background:var(--border);
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.73rem;font-weight:700;flex-shrink:0;
+}
+.staff-item.active .avatar{background:rgba(255,255,255,0.25);color:white;}
+.staff-info{flex:1;min-width:0;}
+.staff-name{font-size:0.88rem;font-weight:600;}
+.staff-meta{font-size:0.68rem;color:var(--text-muted);}
+.staff-item.active .staff-meta{color:rgba(255,255,255,0.7);}
+.pdot{width:7px;height:7px;border-radius:50%;background:var(--border);flex-shrink:0;}
+.pdot.partial{background:#f39c12;}
+.pdot.done{background:var(--success);}
+
+/* Project panel */
+.proj-panel-inner{padding:0.6rem 0.5rem;}
+.proj-cat-hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0.35rem 0.5rem;margin:0.5rem 0 0.25rem;
+  font-size:0.78rem;font-weight:700;color:var(--accent);
+  border-bottom:2px solid var(--accent);
+}
+.btn-add-proj{
+  background:none;border:none;cursor:pointer;color:var(--accent);
+  font-size:0.72rem;font-family:inherit;padding:0.15rem 0.4rem;
+  border-radius:4px;transition:background 0.15s;
+}
+.btn-add-proj:hover{background:var(--accent-light);}
+.proj-item{
+  display:flex;align-items:flex-start;gap:0.3rem;
+  padding:0.55rem 0.5rem;border-radius:7px;cursor:pointer;
+  transition:all 0.15s;margin-bottom:2px;border:1px solid transparent;
+}
+.proj-item:hover{background:var(--accent-light);}
+.proj-item.active{background:var(--accent-light);border-color:var(--accent);}
+.proj-name-txt{flex:1;font-size:0.8rem;font-weight:500;line-height:1.4;}
+.btn-del-proj{
+  background:none;border:none;cursor:pointer;color:var(--text-muted);
+  font-size:0.88rem;padding:0.1rem;border-radius:3px;line-height:1;flex-shrink:0;
+  transition:color 0.15s;margin-top:2px;
+}
+.btn-del-proj:hover{color:var(--danger);}
+.pbadges{display:flex;gap:0.3rem;margin-top:0.2rem;flex-wrap:wrap;}
+.pbadge{font-size:0.6rem;padding:0.1rem 0.35rem;border-radius:3px;font-family:'DM Mono',monospace;}
+.pbadge.c{background:var(--central-bg);color:var(--central);}
+.pbadge.k{background:var(--county-bg);color:var(--county);}
+.pbadge.e{background:var(--border);color:var(--text-muted);}
+
+/* Budget area */
+.budget-area{background:var(--bg);overflow-y:auto;padding:1.3rem 1.5rem;}
+.budget-header{margin-bottom:1.1rem;}
+.budget-title{font-size:1.1rem;font-weight:700;color:var(--accent);margin-bottom:0.2rem;}
+.budget-sub{font-size:0.76rem;color:var(--text-muted);}
+
+/* Section */
+.budget-section{margin-bottom:1.1rem;}
+.sec-header{
+  display:flex;align-items:center;
+  background:var(--accent);color:white;
+  padding:0.5rem 0.9rem;border-radius:8px 8px 0 0;
+  font-size:0.85rem;font-weight:700;
+}
+.sec-body{
+  background:var(--surface);border:1px solid var(--border);
+  border-top:none;border-radius:0 0 8px 8px;overflow:hidden;
+}
+
+/* Item grid: 科目名稱 | 合計 | 中央款 | 縣款 | 說明 | 刪除 */
+.ig{display:grid;grid-template-columns:130px 88px 108px 108px 1fr 36px;align-items:start;}
+.ig-hdr{
+  display:grid;grid-template-columns:130px 88px 108px 108px 1fr 36px;
+  background:var(--surface2);border-bottom:1px solid var(--border);
+}
+.ig-hdr>div{
+  padding:0.38rem 0.6rem;font-size:0.69rem;font-weight:600;
+  color:var(--text-muted);border-right:1px solid var(--border);
+}
+.ig-hdr>div:last-child{border-right:none;}
+.item-row{
+  display:grid;grid-template-columns:130px 88px 108px 108px 1fr 36px;
+  border-bottom:1px solid var(--border);align-items:start;
+  transition:background 0.1s;
+}
+.item-row:last-of-type{border-bottom:none;}
+.item-row:hover{background:var(--surface2);}
+.item-row>div{padding:0.45rem 0.6rem;border-right:1px solid var(--border);font-size:0.83rem;}
+.item-row>div:last-child{border-right:none;}
+
+.cell-name{font-weight:500;padding-top:0.55rem !important;font-size:0.8rem !important;line-height:1.4;}
+.cell-total{
+  background:var(--total-bg);color:var(--total-text);
+  font-family:'DM Mono',monospace;font-weight:700;font-size:0.82rem !important;
+  text-align:right;display:flex;align-items:center;justify-content:flex-end;
+  padding:0.45rem 0.6rem !important;
+}
+.cell-c{background:var(--central-bg);}
+.cell-k{background:var(--county-bg);}
+.cell-del{display:flex;align-items:flex-start;justify-content:center;padding-top:0.48rem !important;}
+
+.input-num{
+  width:100%;padding:0.33rem 0.45rem;
+  border:1px solid var(--border);border-radius:5px;
+  font-size:0.82rem;font-family:'DM Mono',monospace;text-align:right;
+  background:transparent;transition:border 0.15s,box-shadow 0.15s;
+}
+.input-num:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-light);background:white;}
+.cell-c .input-num:focus{border-color:var(--central);box-shadow:0 0 0 2px rgba(26,82,118,0.12);}
+.cell-k .input-num:focus{border-color:var(--county);box-shadow:0 0 0 2px rgba(120,66,18,0.12);}
+
+.input-note{
+  width:100%;padding:0.33rem 0.45rem;
+  border:1px solid var(--border);border-radius:5px;
+  font-size:0.79rem;font-family:inherit;background:transparent;
+  resize:none;overflow:hidden;min-height:30px;line-height:1.55;
+  word-break:break-all;transition:border 0.15s;
+}
+.input-note:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-light);background:white;}
+
+.btn-del-item{
+  background:none;border:none;cursor:pointer;color:var(--text-muted);
+  font-size:0.95rem;padding:0.1rem;border-radius:3px;line-height:1;transition:color 0.15s;
+}
+.btn-del-item:hover{color:var(--danger);}
+
+.add-item-row{
+  padding:0.45rem 0.65rem;display:flex;align-items:center;gap:0.45rem;
+  background:var(--surface2);border-top:1px dashed var(--border);
+}
+.add-select{
+  padding:0.28rem 0.5rem;border:1px solid var(--border);border-radius:5px;
+  font-size:0.78rem;font-family:inherit;background:white;cursor:pointer;flex:1;
+}
+.add-select:focus{outline:none;border-color:var(--accent);}
+.btn-add-item{
+  background:var(--accent);color:white;border:none;
+  padding:0.28rem 0.65rem;border-radius:5px;font-size:0.78rem;
+  font-family:inherit;cursor:pointer;white-space:nowrap;transition:opacity 0.15s;
+}
+.btn-add-item:hover{opacity:0.85;}
+
+/* Grand total */
+.grand-box{
+  display:grid;grid-template-columns:130px 88px 108px 108px 1fr 36px;
+  background:var(--accent-light);border:2px solid var(--accent);
+  border-radius:8px;margin-top:0.6rem;font-weight:700;
+}
+.grand-box>div{
+  padding:0.6rem 0.7rem;border-right:1px solid var(--border);font-size:0.85rem;
+}
+.grand-box>div:last-child{border-right:none;}
+
+/* Empties */
+.empty-state{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100%;color:var(--text-muted);gap:0.8rem;padding:3rem;text-align:center;
+}
+.empty-icon{font-size:2.2rem;opacity:0.35;}
+.empty-text{font-size:0.88rem;line-height:1.7;}
+
+/* Modals */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:200;
+  display:none;align-items:flex-start;justify-content:center;
+  padding:2rem;overflow-y:auto;
+}
+.modal-overlay.show{display:flex;}
+.modal{
+  background:white;border-radius:12px;width:100%;max-width:1040px;
+  box-shadow:0 20px 60px rgba(0,0,0,0.25);overflow:hidden;margin:auto;
+}
+.modal.sm{max-width:400px;}
+.modal-header{
+  background:var(--accent);color:white;padding:1rem 1.3rem;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.modal-header h2{font-size:0.92rem;font-weight:700;}
+.modal-close{background:none;border:none;color:white;font-size:1.2rem;cursor:pointer;opacity:0.7;}
+.modal-close:hover{opacity:1;}
+.modal-body{padding:1.3rem;}
+
+/* Overview */
+.ov-tabs{display:flex;gap:0.4rem;margin-bottom:1.1rem;border-bottom:1px solid var(--border);}
+.ov-tab{
+  padding:0.45rem 0.9rem;border-radius:7px 7px 0 0;border:1px solid transparent;
+  border-bottom:none;cursor:pointer;font-size:0.82rem;background:none;
+  font-family:inherit;position:relative;bottom:-1px;transition:all 0.15s;
+}
+.ov-tab.active{background:white;border-color:var(--border);border-bottom-color:white;font-weight:700;color:var(--accent);}
+.ov-tab:not(.active):hover{background:var(--accent-light);}
+.ov-sec{margin-bottom:1.4rem;}
+.ov-sec-title{
+  font-size:0.73rem;font-weight:700;letter-spacing:0.1em;color:var(--text-muted);
+  text-transform:uppercase;margin-bottom:0.55rem;padding-bottom:0.35rem;border-bottom:1px solid var(--border);
+}
+.ovt{width:100%;border-collapse:collapse;font-size:0.8rem;}
+.ovt th{background:var(--surface2);padding:0.45rem 0.65rem;text-align:left;font-weight:600;border:1px solid var(--border);}
+.ovt td{padding:0.4rem 0.65rem;border:1px solid var(--border);vertical-align:middle;}
+.ovt tr:nth-child(even) td{background:var(--surface2);}
+.ovt .tot td{background:var(--accent-light) !important;font-weight:700;color:var(--accent);}
+.tr{text-align:right;}
+.tc{text-align:center;}
+.prog-wrap{background:var(--border);border-radius:4px;height:5px;overflow:hidden;}
+.prog-fill{height:100%;background:var(--accent);border-radius:4px;}
+.sbadge{display:inline-block;padding:0.12rem 0.45rem;border-radius:20px;font-size:0.68rem;font-weight:600;}
+.sbadge.done{background:#d5f4e6;color:#1a7a4a;}
+.sbadge.partial{background:#fef3cd;color:#856404;}
+.sbadge.empty{background:var(--border);color:var(--text-muted);}
+
+/* Form */
+.form-group{margin-bottom:0.9rem;}
+.form-group label{display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;}
+.form-control{
+  width:100%;padding:0.42rem 0.6rem;border:1px solid var(--border);
+  border-radius:7px;font-size:0.84rem;font-family:inherit;
+}
+.form-control:focus{outline:none;border-color:var(--accent);}
+.radio-g{display:flex;gap:1.5rem;margin-top:0.35rem;}
+.radio-g label{display:flex;align-items:center;gap:0.4rem;font-size:0.84rem;font-weight:400;margin-bottom:0;}
+
+.btn-primary{background:var(--accent);color:white;border:none;padding:0.48rem 1.1rem;border-radius:7px;font-family:inherit;cursor:pointer;font-size:0.85rem;}
+.btn-cancel{background:var(--border);color:var(--text);border:none;padding:0.48rem 1.1rem;border-radius:7px;font-family:inherit;cursor:pointer;font-size:0.85rem;}
+.btn-danger{background:var(--danger);color:white;border:none;padding:0.48rem 1.1rem;border-radius:7px;font-family:inherit;cursor:pointer;font-size:0.85rem;}
+.btn-excel{background:#1a5276;color:white;border:none;padding:0.35rem 0.9rem;border-radius:6px;font-family:inherit;cursor:pointer;font-size:0.8rem;}
+.btn-excel:hover{opacity:0.85;}
+
+.mono{font-family:'DM Mono',monospace;}
+
+.toast{
+  position:fixed;bottom:2rem;right:2rem;background:var(--accent);color:white;
+  padding:0.75rem 1.2rem;border-radius:8px;font-size:0.82rem;
+  box-shadow:0 4px 16px rgba(0,0,0,0.2);z-index:999;
+  opacity:0;transform:translateY(8px);transition:all 0.3s;pointer-events:none;
+}
+.toast.show{opacity:1;transform:translateY(0);}
+
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📋 全科年度預算填報系統</h1>
+  <div class="hdr-right">
+    <span class="save-chip" id="saveChip">✅ 已儲存</span>
+    <span id="lastSaved" style="font-size:0.7rem;opacity:0.55;color:white;"></span>
+    <button class="btn-hdr" onclick="openOverview()">📊 總覽與彙整</button>
+  </div>
+</header>
+
+<div class="layout">
+  <div class="panel">
+    <div class="panel-title">人員選擇</div>
+    <div class="staff-list" id="staffList"></div>
+  </div>
+  <div class="panel">
+    <div class="panel-title">計畫名稱</div>
+    <div class="proj-panel-inner" id="projPanel">
+      <div class="empty-state" style="height:200px;"><div class="empty-icon">👆</div><div class="empty-text">請先選擇左側人員</div></div>
+    </div>
+  </div>
+  <div class="budget-area" id="budgetArea">
+    <div class="empty-state"><div class="empty-icon">📝</div><div class="empty-text">請從左側選擇人員及計畫<br>即可開始填寫預算</div></div>
+  </div>
+</div>
+
+<!-- Overview Modal -->
+<div class="modal-overlay" id="ovModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>📊 總覽與彙整報表</h2>
+      <div style="display:flex;gap:0.7rem;align-items:center;">
+        <button class="btn-excel" onclick="exportExcel()">📥 輸出 Excel</button>
+        <button class="modal-close" onclick="document.getElementById('ovModal').classList.remove('show')">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" id="ovBody"></div>
+  </div>
+</div>
+
+<!-- Confirm Delete Modal -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal sm">
+    <div class="modal-header"><h2>確認刪除</h2></div>
+    <div class="modal-body">
+      <p id="confirmMsg" style="font-size:0.88rem;line-height:1.7;margin-bottom:1.4rem;"></p>
+      <div style="display:flex;justify-content:flex-end;gap:0.7rem;">
+        <button class="btn-cancel" onclick="cancelDel()">取消</button>
+        <button class="btn-danger" onclick="doDel()">確認刪除</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Project Modal -->
+<div class="modal-overlay" id="addProjModal">
+  <div class="modal sm">
+    <div class="modal-header">
+      <h2 id="addProjTitle">新增計畫</h2>
+      <button class="modal-close" onclick="closeAddProj()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>計畫名稱</label>
+        <input type="text" class="form-control" id="newProjName" placeholder="請輸入計畫名稱">
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:0.7rem;margin-top:0.8rem;">
+        <button class="btn-cancel" onclick="closeAddProj()">取消</button>
+        <button class="btn-primary" onclick="confirmAddProj()">新增</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ========== CONSTANTS ==========
+const STAFF = [
+  {id:'s1', name:'員工甲'},{id:'s2', name:'員工乙'},{id:'s3', name:'員工丙'},
+  {id:'s4', name:'員工丁'},{id:'s5', name:'員工戊'},{id:'s6', name:'員工己'},
+  {id:'s7', name:'員工庚'},{id:'s8', name:'員工辛'},{id:'s9', name:'員工壬'},
+  {id:'s10',name:'員工癸'},
+];
+
+const DEF_PROJECTS = {
+  p1: {name:'計畫01：社區健康促進計畫',cat:'農作'},
+  p2: {name:'計畫02：結核病防治計畫',  cat:'農作'},
+  p3: {name:'計畫03：愛滋病防治計畫',  cat:'農作'},
+  p4: {name:'計畫04：婦幼衛生計畫',    cat:'農作'},
+  p5: {name:'計畫05：預防接種計畫',    cat:'農作'},
+  p6: {name:'計畫06：慢性病防治計畫',  cat:'農作'},
+  p7: {name:'計畫07：老人健康計畫',    cat:'資材'},
+  p8: {name:'計畫08：心理衛生計畫',    cat:'資材'},
+  p9: {name:'計畫09：食品安全衛生計畫',cat:'資材'},
+  p10:{name:'計畫10：醫療資源整合計畫',cat:'資材'},
+  p11:{name:'計畫11：環境衛生計畫',    cat:'資材'},
+  p12:{name:'計畫12：緊急醫療救護計畫',cat:'資材'},
+};
+
+const DEF_ASSIGN = {
+  s1: ['p1','p2','p3'],     s2: ['p4','p5','p6','p7'],
+  s3: ['p8','p9','p10'],    s4: ['p11','p12','p1'],
+  s5: ['p2','p3','p4'],     s6: ['p5','p6','p7','p8'],
+  s7: ['p9','p10','p11'],   s8: ['p12','p1','p2','p3'],
+  s9: ['p4','p5','p6'],     s10:['p7','p8','p9','p10'],
+};
+
+const BCAT = [
+  {id:'personnel', label:'人事費', subs:[
+    '約聘人員待遇','獎金','休假補助','加班費','未休假加班費','離職儲金','健保','勞保'
+  ]},
+  {id:'business', label:'業務費', subs:[
+    '通訊','稅捐及規費','保險費','約用人員酬金','按日按件','委辦費','物品','一般事務費','車輛辦公器具','旅費'
+  ]},
+  {id:'subsidy', label:'獎補助費', subs:[
+    '下級政府','國內團體','獎勵及慰問','其他補助及捐助'
+  ]},
+];
+
+const SKEY = 'budget_v5';
+let D = {projectMeta:{}, staffAssign:{}, items:{}};
+let selStaff=null, selProj=null;
+let pendDel=null, addProjSid=null, addProjCatDef='農作';
+
+// ========== STORAGE ==========
+async function loadData(){
+  try{const r=await window.storage.get(SKEY,true);if(r?.value)D=JSON.parse(r.value);}
+  catch(e){}
+  initDef();
+}
+
+function initDef(){
+  if(!D.projectMeta||!Object.keys(D.projectMeta).length) D.projectMeta=JSON.parse(JSON.stringify(DEF_PROJECTS));
+  if(!D.staffAssign||!Object.keys(D.staffAssign).length){
+    D.staffAssign={};
+    STAFF.forEach(s=>{D.staffAssign[s.id]=[...(DEF_ASSIGN[s.id]||[])];});
+  }
+  if(!D.items) D.items={};
+}
+
+function initItems(sid,pid){
+  const k=`${sid}_${pid}`;
+  if(D.items[k]) return;
+  D.items[k]=[];
+  BCAT.forEach(cat=>{
+    cat.subs.forEach(name=>{
+      D.items[k].push({id:genId(),catId:cat.id,name,central:'',county:'',note:''});
+    });
+  });
+  sched();
+}
+
+function genId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+
+let saveTimer=null;
+function sched(){
+  if(saveTimer) clearTimeout(saveTimer);
+  saveTimer=setTimeout(doSave,700);
+}
+
+async function doSave(){
+  try{
+    await window.storage.set(SKEY,JSON.stringify(D),true);
+    const c=document.getElementById('saveChip');
+    c.classList.add('show'); setTimeout(()=>c.classList.remove('show'),1500);
+    const ls=document.getElementById('lastSaved');
+    if(ls) ls.textContent='最後儲存 '+new Date().toLocaleTimeString('zh-TW');
+  }catch(e){toast('❌ 儲存失敗');}
+}
+
+// ========== STAFF ==========
+function renderStaff(){
+  document.getElementById('staffList').innerHTML=STAFF.map(s=>{
+    const p=progStaff(s.id);
+    const d=p.f===0?'':p.f===p.t?'done':'partial';
+    return`<div class="staff-item ${selStaff?.id===s.id?'active':''}" onclick="pickStaff('${s.id}')">
+      <div class="avatar">${s.name.slice(-1)}</div>
+      <div class="staff-info">
+        <div class="staff-name">${s.name}</div>
+        <div class="staff-meta">${(D.staffAssign[s.id]||[]).length} 個計畫・${p.f}/${p.t} 已填</div>
+      </div>
+      <div class="pdot ${d}"></div>
+    </div>`;
+  }).join('');
+}
+
+function progStaff(sid){
+  const projs=D.staffAssign[sid]||[];
+  let f=0;
+  projs.forEach(pid=>{
+    const its=D.items[`${sid}_${pid}`];
+    if(its&&its.some(i=>i.central||i.county)) f++;
+  });
+  return{f,t:projs.length};
+}
+
+// ========== PROJECTS ==========
+function renderProj(){
+  const el=document.getElementById('projPanel');
+  if(!selStaff){
+    el.innerHTML=`<div class="empty-state" style="height:200px;"><div class="empty-icon">👆</div><div class="empty-text">請先選擇左側人員</div></div>`;
+    return;
+  }
+  const sid=selStaff.id, ass=D.staffAssign[sid]||[];
+  const grp={農作:[],資材:[]};
+  ass.forEach(pid=>{
+    const m=D.projectMeta[pid]; if(!m) return;
+    (grp[m.cat]||(grp[m.cat]=[])).push(pid);
+  });
+  let html='';
+  ['農作','資材'].forEach(cat=>{
+    html+=`<div class="proj-cat-hdr">
+      <span>${cat}</span>
+      <button class="btn-add-proj" onclick="openAddProj('${sid}','${cat}')">＋ 新增</button>
+    </div>`;
+    const pids=grp[cat]||[];
+    if(!pids.length){html+=`<div style="padding:0.4rem 0.6rem;font-size:0.76rem;color:var(--text-muted)">（尚無${cat}計畫）</div>`;return;}
+    pids.forEach(pid=>{
+      const m=D.projectMeta[pid]; if(!m) return;
+      const its=D.items[`${sid}_${pid}`]||[];
+      let cc=0,kk=0;
+      its.forEach(i=>{cc+=parseFloat(i.central)||0;kk+=parseFloat(i.county)||0;});
+      html+=`<div class="proj-item ${selProj===pid?'active':''}" onclick="pickProj('${pid}')">
+        <div style="flex:1">
+          <div class="proj-name-txt">${m.name}</div>
+          <div class="pbadges">
+            ${(!cc&&!kk)?'<span class="pbadge e">未填寫</span>':''}
+            ${cc>0?`<span class="pbadge c">中央 ${fmt(cc)}</span>`:''}
+            ${kk>0?`<span class="pbadge k">縣款 ${fmt(kk)}</span>`:''}
+          </div>
+        </div>
+        <button class="btn-del-proj" onclick="event.stopPropagation();delProj('${sid}','${pid}')" title="移除此計畫">🗑</button>
+      </div>`;
+    });
+  });
+  el.innerHTML=html;
+}
+
+// ========== BUDGET PANEL ==========
+function renderBudget(){
+  const el=document.getElementById('budgetArea');
+  if(!selStaff||!selProj){
+    el.innerHTML=`<div class="empty-state"><div class="empty-icon">📝</div><div class="empty-text">請從左側選擇人員及計畫<br>即可開始填寫預算</div></div>`;
+    return;
+  }
+  const sid=selStaff.id, pid=selProj;
+  initItems(sid,pid);
+  const m=D.projectMeta[pid]||{};
+  const its=D.items[`${sid}_${pid}`]||[];
+  let gT=0,gC=0,gK=0;
+  its.forEach(i=>{const c=parseFloat(i.central)||0,k=parseFloat(i.county)||0;gT+=c+k;gC+=c;gK+=k;});
+
+  let shtml='';
+  BCAT.forEach(cat=>{
+    const cits=its.filter(i=>i.catId===cat.id);
+    const used=new Set(cits.map(i=>i.name));
+    const avail=cat.subs.filter(s=>!used.has(s));
+    shtml+=`<div class="budget-section">
+      <div class="sec-header">${cat.label}</div>
+      <div class="sec-body">
+        <div class="ig-hdr">
+          <div>科目名稱</div>
+          <div style="text-align:right">合計<br><small>（千元）</small></div>
+          <div style="text-align:right">中央款<br><small>（千元）</small></div>
+          <div style="text-align:right">縣款<br><small>（千元）</small></div>
+          <div>說明</div><div></div>
+        </div>
+        ${cits.map(i=>rowHtml(sid,pid,i)).join('')}
+        <div class="add-item-row">
+          <select class="add-select" id="asel_${cat.id}">
+            <option value="">＋ 選擇科目新增…</option>
+            ${avail.map(n=>`<option value="${n}">${n}</option>`).join('')}
+            ${!avail.length?'<option disabled>（所有科目已新增）</option>':''}
+          </select>
+          <button class="btn-add-item" onclick="addItem('${sid}','${pid}','${cat.id}')">新增</button>
+        </div>
+      </div>
+    </div>`;
+  });
+
+  el.innerHTML=`
+    <div class="budget-header">
+      <div class="budget-title">${m.name||''}</div>
+      <div class="budget-sub">負責人：${selStaff.name}　　金額單位：千元　　系統即時自動儲存</div>
+    </div>
+    ${shtml}
+    <div class="grand-box">
+      <div style="color:var(--accent);font-weight:700;">總計</div>
+      <div class="mono tr" id="gT" style="color:var(--total-text)">${fmt(gT)}</div>
+      <div class="mono tr" id="gC" style="color:var(--central)">${fmt(gC)}</div>
+      <div class="mono tr" id="gK" style="color:var(--county)">${fmt(gK)}</div>
+      <div></div><div></div>
+    </div>`;
+
+  el.querySelectorAll('.input-note').forEach(t=>ar(t));
+}
+
+function rowHtml(sid,pid,it){
+  const c=parseFloat(it.central)||0,k=parseFloat(it.county)||0,t=c+k;
+  return`<div class="item-row" id="row_${it.id}">
+    <div class="cell-name">${esc(it.name)}</div>
+    <div class="cell-total" id="tot_${it.id}">${t>0?fmt(t):'—'}</div>
+    <div class="cell-c">
+      <input class="input-num" type="number" placeholder="0" value="${esc(it.central)}"
+        data-sid="${sid}" data-pid="${pid}" data-iid="${it.id}" data-f="central"
+        oninput="onInput(this)">
+    </div>
+    <div class="cell-k">
+      <input class="input-num" type="number" placeholder="0" value="${esc(it.county)}"
+        data-sid="${sid}" data-pid="${pid}" data-iid="${it.id}" data-f="county"
+        oninput="onInput(this)">
+    </div>
+    <div>
+      <textarea class="input-note" rows="1" placeholder="說明（選填）"
+        data-sid="${sid}" data-pid="${pid}" data-iid="${it.id}" data-f="note"
+        oninput="onInput(this);ar(this)">${esc(it.note||'')}</textarea>
+    </div>
+    <div class="cell-del">
+      <button class="btn-del-item" onclick="delItem('${sid}','${pid}','${it.id}')" title="刪除">🗑</button>
+    </div>
+  </div>`;
+}
+
+// ========== INPUT HANDLER ==========
+function onInput(el){
+  const {sid,pid,iid,f}=el.dataset;
+  const k=`${sid}_${pid}`;
+  const its=D.items[k]; if(!its) return;
+  const item=its.find(i=>i.id===iid); if(!item) return;
+  item[f]=el.value;
+  if(f==='central'||f==='county'){
+    const c=parseFloat(item.central)||0,kk=parseFloat(item.county)||0;
+    const tc=document.getElementById(`tot_${iid}`);
+    if(tc) tc.textContent=(c+kk)>0?fmt(c+kk):'—';
+    updGrand(sid,pid);
+    updProjBadge(sid,pid);
+  }
+  sched();
+}
+
+function updGrand(sid,pid){
+  const its=D.items[`${sid}_${pid}`]||[];
+  let gT=0,gC=0,gK=0;
+  its.forEach(i=>{const c=parseFloat(i.central)||0,k=parseFloat(i.county)||0;gT+=c+k;gC+=c;gK+=k;});
+  const eg=document.getElementById('gT'),ec=document.getElementById('gC'),ek=document.getElementById('gK');
+  if(eg)eg.textContent=fmt(gT);
+  if(ec)ec.textContent=fmt(gC);
+  if(ek)ek.textContent=fmt(gK);
+}
+
+function updProjBadge(sid,pid){
+  const its=D.items[`${sid}_${pid}`]||[];
+  let cc=0,kk=0;
+  its.forEach(i=>{cc+=parseFloat(i.central)||0;kk+=parseFloat(i.county)||0;});
+  const node=document.querySelector(`.proj-item[onclick*="pickProj('${pid}')"]`);
+  if(!node) return;
+  const bd=node.querySelector('.pbadges');
+  if(bd) bd.innerHTML=`${(!cc&&!kk)?'<span class="pbadge e">未填寫</span>':''}${cc>0?`<span class="pbadge c">中央 ${fmt(cc)}</span>`:''}${kk>0?`<span class="pbadge k">縣款 ${fmt(kk)}</span>`:''}`;
+}
+
+// ========== ITEM CRUD ==========
+function addItem(sid,pid,catId){
+  const sel=document.getElementById(`asel_${catId}`);
+  if(!sel||!sel.value) return;
+  const k=`${sid}_${pid}`;
+  if(!D.items[k]) D.items[k]=[];
+  D.items[k].push({id:genId(),catId,name:sel.value,central:'',county:'',note:''});
+  sched(); renderBudget();
+}
+
+function delItem(sid,pid,iid){
+  showConfirm('確定要刪除此預算科目？', ()=>{
+    const k=`${sid}_${pid}`;
+    D.items[k]=(D.items[k]||[]).filter(i=>i.id!==iid);
+    sched(); renderBudget(); renderProj(); renderStaff();
+  });
+}
+
+// ========== PROJECT CRUD ==========
+function delProj(sid,pid){
+  const m=D.projectMeta[pid];
+  showConfirm(`確定要將「${m?.name||pid}」從 ${STAFF.find(s=>s.id===sid)?.name} 的清單中移除？`, ()=>{
+    D.staffAssign[sid]=(D.staffAssign[sid]||[]).filter(p=>p!==pid);
+    if(selProj===pid){selProj=null;renderBudget();}
+    sched(); renderProj(); renderStaff();
+  });
+}
+
+function openAddProj(sid,cat){
+  addProjSid=sid; addProjCatDef=cat;
+  document.getElementById('newProjName').value='';
+  document.getElementById('addProjTitle').textContent=`新增${cat}計畫`;
+  document.getElementById('addProjModal').classList.add('show');
+  setTimeout(()=>document.getElementById('newProjName').focus(),80);
+}
+function closeAddProj(){document.getElementById('addProjModal').classList.remove('show');addProjSid=null;}
+function confirmAddProj(){
+  const name=document.getElementById('newProjName').value.trim();
+  if(!name){alert('請輸入計畫名稱');return;}
+  const cat=addProjCatDef||'農作';
+  const pid='p_'+genId();
+  D.projectMeta[pid]={name,cat};
+  if(!D.staffAssign[addProjSid]) D.staffAssign[addProjSid]=[];
+  D.staffAssign[addProjSid].push(pid);
+  sched(); closeAddProj(); renderProj(); renderStaff();
+}
+
+// ========== PICK ==========
+function pickStaff(id){
+  selStaff=STAFF.find(s=>s.id===id); selProj=null;
+  renderStaff(); renderProj(); renderBudget();
+}
+function pickProj(pid){
+  selProj=pid; renderProj(); renderBudget();
+}
+
+// ========== CONFIRM MODAL ==========
+function showConfirm(msg,fn){
+  document.getElementById('confirmMsg').textContent=msg;
+  pendDel=fn;
+  document.getElementById('confirmModal').classList.add('show');
+}
+function doDel(){document.getElementById('confirmModal').classList.remove('show');if(pendDel){pendDel();pendDel=null;}}
+function cancelDel(){document.getElementById('confirmModal').classList.remove('show');pendDel=null;}
+
+// ========== OVERVIEW ==========
+let ovTab='progress';
+
+function openOverview(){ovTab='progress';renderOv();document.getElementById('ovModal').classList.add('show');}
+
+function renderOv(){
+  document.getElementById('ovBody').innerHTML=`
+    <div class="ov-tabs">
+      <button class="ov-tab active" onclick="switchOv('progress',event)">📋 填報進度</button>
+      <button class="ov-tab" onclick="switchOv('detail',event)">📄 逐項明細</button>
+      <button class="ov-tab" onclick="switchOv('summary',event)">💰 彙整總計</button>
+    </div>
+    <div id="ovContent"></div>`;
+  renderOvContent();
+}
+
+function switchOv(tab,e){
+  ovTab=tab;
+  document.querySelectorAll('.ov-tab').forEach(t=>t.classList.remove('active'));
+  if(e)e.target.classList.add('active');
+  renderOvContent();
+}
+
+function calcStats(){
+  const sT={}, pT={};
+  const catT={農作:{},資材:{}};
+  BCAT.forEach(c=>{catT['農作'][c.id]={t:0,c:0,k:0};catT['資材'][c.id]={t:0,c:0,k:0};});
+  let gT=0,gC=0,gK=0,nT=0,nC=0,nK=0,zT=0,zC=0,zK=0;
+
+  STAFF.forEach(s=>{
+    sT[s.id]={t:0,c:0,k:0,f:0,tot:(D.staffAssign[s.id]||[]).length};
+    (D.staffAssign[s.id]||[]).forEach(pid=>{
+      const m=D.projectMeta[pid]; if(!m) return;
+      const its=D.items[`${s.id}_${pid}`]||[];
+      if(!pT[pid]) pT[pid]={t:0,c:0,k:0,cats:{}};
+      let hf=false;
+      its.forEach(i=>{
+        const c=parseFloat(i.central)||0,k=parseFloat(i.county)||0,t=c+k;
+        if(t||c||k) hf=true;
+        pT[pid].t+=t;pT[pid].c+=c;pT[pid].k+=k;
+        if(!pT[pid].cats[i.catId]) pT[pid].cats[i.catId]={t:0,c:0,k:0};
+        pT[pid].cats[i.catId].t+=t;pT[pid].cats[i.catId].c+=c;pT[pid].cats[i.catId].k+=k;
+        sT[s.id].t+=t;sT[s.id].c+=c;sT[s.id].k+=k;
+        gT+=t;gC+=c;gK+=k;
+        const ct=catT[m.cat]||catT['農作'];
+        if(!ct[i.catId]) ct[i.catId]={t:0,c:0,k:0};
+        ct[i.catId].t+=t;ct[i.catId].c+=c;ct[i.catId].k+=k;
+        if(m.cat==='農作'){nT+=t;nC+=c;nK+=k;}
+        else{zT+=t;zC+=c;zK+=k;}
+      });
+      if(hf) sT[s.id].f++;
+    });
+  });
+  return{sT,pT,catT,gT,gC,gK,nT,nC,nK,zT,zC,zK};
+}
+
+function renderOvContent(){
+  const el=document.getElementById('ovContent');
+  if(!el) return;
+  const st=calcStats();
+
+  if(ovTab==='progress'){
+    el.innerHTML=`<div class="ov-sec"><div class="ov-sec-title">各人員填報進度</div>
+      <table class="ovt"><thead><tr>
+        <th>人員</th><th>計畫數</th><th>已填</th><th style="min-width:100px">進度</th>
+        <th class="tr">合計（千元）</th><th class="tr">中央款</th><th class="tr">縣款</th><th class="tc">狀態</th>
+      </tr></thead><tbody>
+      ${STAFF.map(s=>{
+        const sv=st.sT[s.id];
+        const pct=sv.tot>0?Math.round(sv.f/sv.tot*100):0;
+        const cls=sv.f===0?'empty':sv.f===sv.tot?'done':'partial';
+        const lbl=sv.f===0?'未開始':sv.f===sv.tot?'完成':'填寫中';
+        return`<tr>
+          <td><strong>${s.name}</strong></td>
+          <td class="tc">${sv.tot}</td><td class="tc">${sv.f}</td>
+          <td><div style="display:flex;align-items:center;gap:0.4rem">
+            <div class="prog-wrap" style="flex:1"><div class="prog-fill" style="width:${pct}%"></div></div>
+            <span style="font-size:0.68rem;color:var(--text-muted);width:26px">${pct}%</span>
+          </div></td>
+          <td class="tr mono"><strong>${fmt(sv.t)}</strong></td>
+          <td class="tr mono" style="color:var(--central)">${fmt(sv.c)}</td>
+          <td class="tr mono" style="color:var(--county)">${fmt(sv.k)}</td>
+          <td class="tc"><span class="sbadge ${cls}">${lbl}</span></td>
+        </tr>`;
+      }).join('')}
+      <tr class="tot"><td colspan="4"><strong>全科總計</strong></td>
+        <td class="tr mono">${fmt(st.gT)}</td>
+        <td class="tr mono">${fmt(st.gC)}</td>
+        <td class="tr mono">${fmt(st.gK)}</td>
+        <td></td>
+      </tr>
+      </tbody></table></div>`;
+
+  } else if(ovTab==='detail'){
+    let html='';
+    STAFF.forEach(s=>{
+      const projs=D.staffAssign[s.id]||[];
+      if(!projs.length) return;
+      html+=`<div class="ov-sec"><div class="ov-sec-title">${s.name}</div>`;
+      projs.forEach(pid=>{
+        const m=D.projectMeta[pid]; if(!m) return;
+        const its=D.items[`${s.id}_${pid}`]||[];
+        html+=`<div style="margin-bottom:0.8rem">
+          <div style="font-size:0.79rem;font-weight:700;color:var(--accent);margin-bottom:0.3rem;padding:0.3rem 0.6rem;background:var(--accent-light);border-radius:5px">
+            ${m.cat} ／ ${m.name}
+          </div>
+          <table class="ovt"><thead><tr>
+            <th>預算項目</th><th>預算科目</th>
+            <th class="tr">合計（千元）</th><th class="tr">中央款</th><th class="tr">縣款</th><th>說明</th>
+          </tr></thead><tbody>`;
+        BCAT.forEach(cat=>{
+          its.filter(i=>i.catId===cat.id).forEach(i=>{
+            const c=parseFloat(i.central)||0,k=parseFloat(i.county)||0;
+            html+=`<tr>
+              <td>${cat.label}</td><td>${i.name}</td>
+              <td class="tr mono">${(c+k)>0?fmt(c+k):'-'}</td>
+              <td class="tr mono" style="color:var(--central)">${c>0?fmt(c):'-'}</td>
+              <td class="tr mono" style="color:var(--county)">${k>0?fmt(k):'-'}</td>
+              <td style="font-size:0.75rem">${i.note||''}</td>
+            </tr>`;
+          });
+        });
+        const pt=st.pT[pid]||{t:0,c:0,k:0};
+        html+=`<tr class="tot"><td colspan="2"><strong>小計</strong></td>
+          <td class="tr mono">${fmt(pt.t)}</td>
+          <td class="tr mono">${fmt(pt.c)}</td>
+          <td class="tr mono">${fmt(pt.k)}</td>
+          <td></td>
+        </tr></tbody></table></div>`;
+      });
+      html+='</div>';
+    });
+    el.innerHTML=html||'<p style="color:var(--text-muted);font-size:0.85rem">尚無填寫資料</p>';
+
+  } else {
+    // Summary
+    const sumBlock=(grpCat,gT,gC,gK)=>{
+      const ct=st.catT[grpCat];
+      return`<div class="ov-sec"><div class="ov-sec-title">${grpCat}－依預算項目彙整</div>
+        <table class="ovt"><thead><tr>
+          <th>預算項目</th><th class="tr">合計（千元）</th><th class="tr">中央款</th><th class="tr">縣款</th>
+        </tr></thead><tbody>
+          ${BCAT.map(c=>{const v=ct[c.id]||{t:0,c:0,k:0};return`<tr>
+            <td><strong>${c.label}</strong></td>
+            <td class="tr mono">${fmt(v.t)}</td>
+            <td class="tr mono" style="color:var(--central)">${fmt(v.c)}</td>
+            <td class="tr mono" style="color:var(--county)">${fmt(v.k)}</td>
+          </tr>`;}).join('')}
+          <tr class="tot"><td><strong>${grpCat}合計</strong></td>
+            <td class="tr mono">${fmt(gT)}</td>
+            <td class="tr mono">${fmt(gC)}</td>
+            <td class="tr mono">${fmt(gK)}</td>
+          </tr>
+        </tbody></table></div>`;
+    };
+
+    el.innerHTML=`
+      ${sumBlock('農作',st.nT,st.nC,st.nK)}
+      ${sumBlock('資材',st.zT,st.zC,st.zK)}
+      <div class="ov-sec"><div class="ov-sec-title">全科依預算項目彙整</div>
+        <table class="ovt"><thead><tr>
+          <th>預算項目</th><th class="tr">合計（千元）</th><th class="tr">中央款</th><th class="tr">縣款</th>
+        </tr></thead><tbody>
+          ${BCAT.map(c=>{
+            const nv=st.catT['農作'][c.id]||{t:0,c:0,k:0};
+            const zv=st.catT['資材'][c.id]||{t:0,c:0,k:0};
+            return`<tr><td><strong>${c.label}</strong></td>
+              <td class="tr mono">${fmt(nv.t+zv.t)}</td>
+              <td class="tr mono" style="color:var(--central)">${fmt(nv.c+zv.c)}</td>
+              <td class="tr mono" style="color:var(--county)">${fmt(nv.k+zv.k)}</td>
+            </tr>`;
+          }).join('')}
+          <tr class="tot"><td><strong>全科總計</strong></td>
+            <td class="tr mono">${fmt(st.gT)}</td>
+            <td class="tr mono">${fmt(st.gC)}</td>
+            <td class="tr mono">${fmt(st.gK)}</td>
+          </tr>
+        </tbody></table>
+      </div>
+      <div class="ov-sec"><div class="ov-sec-title">依計畫彙整</div>
+        <table class="ovt"><thead><tr>
+          <th>類別</th><th>計畫名稱</th><th class="tr">合計（千元）</th><th class="tr">中央款</th><th class="tr">縣款</th>
+        </tr></thead><tbody>
+          ${Object.entries(D.projectMeta).map(([pid,m])=>{
+            const pv=st.pT[pid]||{t:0,c:0,k:0};
+            if(!pv.t&&!pv.c&&!pv.k) return'';
+            return`<tr><td>${m.cat}</td><td>${m.name}</td>
+              <td class="tr mono">${fmt(pv.t)}</td>
+              <td class="tr mono" style="color:var(--central)">${fmt(pv.c)}</td>
+              <td class="tr mono" style="color:var(--county)">${fmt(pv.k)}</td>
+            </tr>`;
+          }).join('')}
+          <tr class="tot"><td colspan="2"><strong>全科總計</strong></td>
+            <td class="tr mono">${fmt(st.gT)}</td>
+            <td class="tr mono">${fmt(st.gC)}</td>
+            <td class="tr mono">${fmt(st.gK)}</td>
+          </tr>
+        </tbody></table>
+      </div>`;
+  }
+}
+
+// ========== EXCEL EXPORT ==========
+function exportExcel(){
+  if(typeof XLSX==='undefined'){toast('❌ Excel 套件載入中，請稍後再試');return;}
+  const wb=XLSX.utils.book_new();
+  const hdr=['人員','計畫名稱','預算項目','預算科目','合計金額（千元）','中央款（千元）','縣款（千元）','說明'];
+
+  ['農作','資材'].forEach(grpCat=>{
+    const rows=[hdr];
+    STAFF.forEach(s=>{
+      (D.staffAssign[s.id]||[]).forEach(pid=>{
+        const m=D.projectMeta[pid];
+        if(!m||m.cat!==grpCat) return;
+        const its=D.items[`${s.id}_${pid}`]||[];
+        its.forEach(i=>{
+          const c=parseFloat(i.central)||0,k=parseFloat(i.county)||0;
+          const catLbl=BCAT.find(b=>b.id===i.catId)?.label||i.catId;
+          rows.push([s.name,m.name,catLbl,i.name,c+k,c,k,i.note||'']);
+        });
+      });
+    });
+    const ws=XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols']=[{wch:10},{wch:32},{wch:10},{wch:15},{wch:13},{wch:13},{wch:13},{wch:28}];
+    // Style header row
+    for(let col=0;col<hdr.length;col++){
+      const addr=XLSX.utils.encode_cell({r:0,c:col});
+      if(!ws[addr]) continue;
+      ws[addr].s={font:{bold:true},fill:{fgColor:{rgb:'2D5A3D'}},font:{color:{rgb:'FFFFFF'},bold:true}};
+    }
+    XLSX.utils.book_append_sheet(wb,ws,grpCat);
+  });
+
+  XLSX.writeFile(wb,`全科年度預算_${new Date().toISOString().slice(0,10)}.xlsx`);
+  toast('✅ Excel 已匯出');
+}
+
+// ========== UTILS ==========
+function ar(el){el.style.height='auto';el.style.height=Math.max(el.scrollHeight,30)+'px';}
+function fmt(n){const v=parseFloat(n)||0;if(!v)return'0';return v.toLocaleString('zh-TW');}
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
+
+// ========== INIT ==========
+async function init(){await loadData();renderStaff();}
+init();
+</script>
+</body>
+</html>
